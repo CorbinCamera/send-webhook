@@ -1,0 +1,8 @@
+# Local webhook registrations and credentials
+aliases/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.tmp

@@ -6,3 +6,5 @@ aliases/
 *.key
 *.pem
 *.tmp
+__pycache__/
+.venv/

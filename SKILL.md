@@ -11,7 +11,23 @@ description: 注册带别名的 webhook，或按已保存的别名发送消息�
 
 ## 调用脚本
 
-在 Windows PowerShell 中调用本 skill 目录下的 `scripts/webhook.ps1`。将工作目录设为本 skill 目录，或使用脚本绝对路径。`-Request` 接受一个 JSON 对象。将实际输入序列化成单行 JSON，再放入 PowerShell 单引号 here-string，保留引号、换行和 `$` 等字符。不要在回复中复述 webhook 地址。
+使用 Python 3.9+，从本 skill 目录启动 `scripts/webhook.py`，或使用脚本绝对路径。通过标准输入传入一个 UTF-8 JSON 对象，从标准输出读取 JSON 结果。构造请求时使用 JSON 序列化器保留正文中的引号、换行等字符。回复中保留别名，省略地址和密钥。
+
+| 运行环境 | 准备与启动 |
+| --- | --- |
+| Windows | 安装 Python 3，运行 `py -3 scripts/webhook.py` 或 `python scripts/webhook.py`。已有 PowerShell 调用也可继续使用。 |
+| Linux、macOS | 使用含 `cryptography` 的 Python 运行 `python3 scripts/webhook.py`。如需安装依赖，在虚拟环境中运行 `python3 -m pip install -r requirements.txt`。 |
+| Android（Termux） | 在 Termux 中运行 `pkg install python python-cryptography`，然后运行 `python scripts/webhook.py`。将数据留在应用私有目录。 |
+
+Linux、macOS、Termux 调用示例：
+
+```sh
+python3 scripts/webhook.py <<'JSON'
+{"action":"list"}
+JSON
+```
+
+Windows PowerShell 的兼容入口：
 
 ```powershell
 $request = @'
@@ -22,6 +38,7 @@ $request = @'
 
 | 请求 | 用途 |
 | --- | --- |
+| `{"action":"save","alias":"项目通知","url":"https://example.invalid/webhook"}` | 在当前设备登记别名 |
 | `{"action":"send","alias":"项目通知","text":"构建通过"}` | 按别名发送一次文本 |
 | `{"action":"list"}` | 列出已保存的别名 |
 | `{"action":"send","alias":"项目通知","payload":{"message":"构建通过"}}` | 当接收端约定其他 JSON 字段时，发送相应对象 |
@@ -30,4 +47,6 @@ $request = @'
 
 脚本默认对普通地址发送 `{"text":"…"}`，并按飞书、企业微信、钉钉、Discord 官方 webhook 域名自动选择文本格式。自定义格式通过 `payload` 传入，和 `text` 二选一。仅有 URL 时支持地址本身已包含所需凭据的 POST 接口。
 
-读取脚本输出的 JSON。`accepted` 表示接收端接受了请求。`unknown_alias` 表示需要登记，`alias_conflict` 表示已有其他地址占用了别名。对于 `delivery_unknown`（如超时、连接中断）向用户说明送达情况未确定，由用户决定是否重发。其他失败报告状态码或错误名。别名跨会话存放在当前用户的 `%LOCALAPPDATA%\send-webhook\aliases`，地址使用 Windows DPAPI 加密。
+读取脚本输出的 JSON。`accepted` 表示接收端接受了请求。`unknown_alias` 表示需要登记，`alias_conflict` 表示已有其他地址占用了别名。`missing_cryptography` 表示应为当前 Python 安装上表中的依赖。对于 `delivery_unknown`（如超时、连接中断）向用户说明送达情况未确定，由用户决定是否重发。其他失败报告状态码或错误名。
+
+Windows 继续使用 `%LOCALAPPDATA%\send-webhook\aliases` 和当前用户的 DPAPI，原有别名可直接使用。macOS 使用 `~/Library/Application Support/send-webhook/aliases`。Linux 和 Termux 使用 `$XDG_DATA_HOME/send-webhook/aliases`，默认是 `~/.local/share/send-webhook/aliases`。后三者用 Fernet 加密地址和签名密钥，解密密钥 `storage.key` 和密文都在该用户的私有目录中。换设备时可重新登记别名。
